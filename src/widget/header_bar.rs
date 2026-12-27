@@ -370,12 +370,12 @@ impl<'a, Message: Clone + 'static> HeaderBar<'a, Message> {
         let is_ssd = self.is_ssd;
 
         // Take ownership of the regions to be packed.
-        let start = std::mem::take(&mut self.start);
+        let mut start = std::mem::take(&mut self.start);
         let center = std::mem::take(&mut self.center);
-        let mut end = std::mem::take(&mut self.end);
+        let end = std::mem::take(&mut self.end);
 
-        // Also packs the window controls at the very end.
-        end.push(self.window_controls(space_xxs));
+        // Pack authentic macOS traffic-light window controls on the far left.
+        start.insert(0, self.window_controls(space_xxs));
 
         let padding = if is_ssd {
             [2, 8, 2, 8]
@@ -444,44 +444,62 @@ impl<'a, Message: Clone + 'static> HeaderBar<'a, Message> {
         widget.into()
     }
 
-    /// Creates the widget for window controls.
-    fn window_controls(&mut self, spacing: u16) -> Element<'a, Message> {
-        macro_rules! icon {
-            ($name:expr, $size:expr, $on_press:expr) => {{
-                widget::icon::from_name($name)
-                    .apply(widget::button::icon)
-                    .padding(8)
-                    .class(theme::Button::HeaderBar)
-                    .selected(self.focused)
-                    .icon_size($size)
-                    .on_press($on_press)
-            }};
-        }
-
-        widget::row::with_capacity(3)
-            .push_maybe(
-                self.on_minimize
-                    .take()
-                    .map(|m| icon!("window-minimize-symbolic", 16, m)),
+    /// Creates left-aligned macOS traffic-light controls (Close, Minimize, Zoom).
+    fn window_controls(&mut self, _spacing: u16) -> Element<'a, Message> {
+        let is_focused = self.focused;
+        let dot = |rgb: [u8; 3], hover_rgb: [u8; 3], press_rgb: [u8; 3], msg: Message| -> Element<'a, Message> {
+            let base = if is_focused {
+                iced_core::Color::from_rgb8(rgb[0], rgb[1], rgb[2])
+            } else {
+                iced_core::Color::from_rgba(0.48, 0.48, 0.50, 0.42)
+            };
+            let hov = iced_core::Color::from_rgb8(hover_rgb[0], hover_rgb[1], hover_rgb[2]);
+            let prs = iced_core::Color::from_rgb8(press_rgb[0], press_rgb[1], press_rgb[2]);
+            let rim = iced_core::Color::from_rgba(0.0, 0.0, 0.0, if is_focused { 0.18 } else { 0.08 });
+            let mk_style = move |fill: iced_core::Color| crate::widget::button::Style {
+                background: Some(iced_core::Background::Color(fill)),
+                border_radius: [999.0; 4].into(),
+                border_width: 0.5,
+                border_color: rim,
+                ..Default::default()
+            };
+            widget::button::custom(
+                widget::Space::new().width(Length::Fixed(13.0)).height(Length::Fixed(13.0)),
             )
-            .push_maybe(self.on_maximize.take().map(|m| {
-                if self.maximized {
-                    icon!("window-restore-symbolic", 16, m)
-                } else {
-                    icon!("window-maximize-symbolic", 16, m)
-                }
-            }))
+            .padding(0)
+            .class(theme::Button::Custom {
+                active: Box::new(move |_, _| mk_style(base)),
+                disabled: Box::new(move |_| mk_style(iced_core::Color::from_rgba(0.48, 0.48, 0.50, 0.25))),
+                hovered: Box::new(move |_, _| mk_style(hov)),
+                pressed: Box::new(move |_, _| mk_style(prs)),
+            })
+            .on_press(msg)
+            .into()
+        };
+
+        widget::row::with_capacity(5)
+            .push(widget::Space::new().width(Length::Fixed(4.0)).height(Length::Fixed(13.0)))
             .push_maybe(
                 self.on_close
                     .take()
-                    .map(|m| icon!("window-close-symbolic", 16, m)),
+                    .map(|m| dot([0xFF, 0x5F, 0x57], [0xFF, 0x7B, 0x73], [0xE0, 0x44, 0x3E], m)),
             )
-            .spacing(spacing)
+            .push_maybe(
+                self.on_minimize
+                    .take()
+                    .map(|m| dot([0xFE, 0xBC, 0x2E], [0xFF, 0xD0, 0x5B], [0xD8, 0x9E, 0x24], m)),
+            )
+            .push_maybe(
+                self.on_maximize
+                    .take()
+                    .map(|m| dot([0x28, 0xC8, 0x40], [0x4C, 0xE0, 0x62], [0x1A, 0xAB, 0x29], m)),
+            )
+            .push(widget::Space::new().width(Length::Fixed(4.0)).height(Length::Fixed(13.0)))
+            .spacing(8)
             .align_y(iced::Alignment::Center)
             .into()
     }
 }
-
 impl<'a, Message: Clone + 'static> From<HeaderBar<'a, Message>> for Element<'a, Message> {
     fn from(headerbar: HeaderBar<'a, Message>) -> Self {
         headerbar.view()
