@@ -6,10 +6,10 @@ use std::collections::BTreeSet;
 use std::sync::{LazyLock, RwLock};
 
 /// The default interface font family used by the theme.
-pub const DEFAULT_FONT_FAMILY: &str = "Open Sans";
+pub const DEFAULT_FONT_FAMILY: &str = "Inter";
 
 /// The default monospace font family used by the theme.
-pub const DEFAULT_MONOSPACE_FONT_FAMILY: &str = "Noto Sans Mono";
+pub const DEFAULT_MONOSPACE_FONT_FAMILY: &str = "JetBrains Mono";
 
 /// Describes a font family and its style used by the theme.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Deserialize, Serialize)]
